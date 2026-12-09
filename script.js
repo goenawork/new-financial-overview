@@ -202,7 +202,7 @@ $('#budget-card').addEventListener('click', e => {
 /* ---------- AKUN ---------- */
 function renderAkun() {
   const T = txs(), E = T.filter(t => t.type === 'EXPENSES'), sv = sum(T.filter(t => t.type === 'SAVING').map(t => t.amt));
-  $('#akun-info').innerHTML = `<div class="avatar">${esc(ACCOUNT_NAME[0])}</div><h2 class="acc">${esc(ACCOUNT_NAME)}</h2>
+  $('#akun-info').innerHTML = `${AVATAR_URL ? `<img class="avatar" src="${esc(AVATAR_URL)}" alt="">` : `<div class="avatar">${esc((ACCOUNT_NAME || '?')[0])}</div>`}<h2 class="acc">${esc(ACCOUNT_NAME)}</h2>
     <div class="acc-stats"><div><small>Total Expenses</small><b>${rp(sum(E.map(t => t.amt)))}</b></div><div><small>Total Saving</small><b>${rp(sv)}</b></div><div><small>Jumlah Transaksi</small><b>${T.length}</b></div></div>`;
   renderAccountTools();
   const cm = {}; E.forEach(t => cm[t.needs] = (cm[t.needs] || 0) + t.amt);
@@ -363,6 +363,10 @@ async function adminCall(body) {
 function renderAccountTools() {
   $('#akun-info').insertAdjacentHTML('beforeend', `<div class="acc-tools">
     <details><summary>Ganti kata sandi</summary><input type="password" id="new-pass" placeholder="Kata sandi baru (min. 8 karakter)" autocomplete="new-password"><button class="btn-sm" id="save-pass">Simpan</button></details>
+    <details><summary>Ubah profil</summary><input id="pf-name" placeholder="Nama" value="${esc(ACCOUNT_NAME)}"><input type="file" id="pf-file" accept="image/*"><button class="btn-sm" id="save-profile">Simpan</button></details>
+    <details><summary>Impor dari spreadsheet (CSV)</summary><p class="note">Di Google Sheets: buka tab TRANSACTION (lalu BUDGET), pilih File &gt; Download &gt; Comma-separated values (.csv).</p>
+      <label>Transaksi</label><input type="file" id="imp-trx" accept=".csv"><label>Budget (opsional)</label><input type="file" id="imp-bud" accept=".csv">
+      <label>Tahun budget (jika tidak ada kolom year)</label><input type="number" id="imp-year" value="${state.year}"><button class="btn-sm" id="do-import">Impor</button></details>
     <button class="btn-danger" id="logout" style="margin-top:0">Keluar</button></div>
     ${isAdmin ? `<div class="admin-box"><h3 class="sub">Kelola Akun</h3><div id="admin-list" class="note">Memuat...</div>
       <div class="cat-row"><input id="na-email" placeholder="Email"><input id="na-pass" placeholder="Sandi sementara"><button class="btn-sm" id="na-add">Tambah</button></div></div>` : ''}`);
@@ -383,6 +387,8 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   try {
     if (t.id === 'logout') return void await sb.auth.signOut();
+    if (t.id === 'save-profile') return void await saveProfile();
+    if (t.id === 'do-import') return void await importSheet();
     if (t.id === 'save-pass') {
       const p = $('#new-pass').value; if (p.length < 8) return toast('Minimal 8 karakter');
       const { error } = await sb.auth.updateUser({ password: p }); if (error) throw error;
@@ -404,11 +410,92 @@ document.addEventListener('click', async e => {
   } catch (err) { toast(err.message); }
 });
 
+/* ---------- Profil & impor spreadsheet ---------- */
+let AVATAR_URL = null;
+async function squareJpeg(file, size) {
+  const bmp = await createImageBitmap(file), s = Math.min(bmp.width, bmp.height), c = document.createElement('canvas');
+  c.width = c.height = size;
+  c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+}
+async function saveProfile() {
+  const name = $('#pf-name').value.trim(), f = $('#pf-file').files[0], patch = {}, oldPath = AVATAR_URL && AVATAR_URL.split('/avatars/')[1];
+  if (name && name !== ACCOUNT_NAME) patch.display_name = name;
+  if (f) {
+    const path = `${uid}/${Date.now()}.jpg`, up2 = await sb.storage.from('avatars').upload(path, await squareJpeg(f, 256), { contentType: 'image/jpeg' });
+    if (up2.error) throw up2.error;
+    patch.avatar_url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+  }
+  if (!Object.keys(patch).length) return toast('Tidak ada perubahan');
+  const { error } = await sb.from('profiles').update(patch).eq('id', uid); if (error) throw error;
+  if (patch.display_name) { ACCOUNT_NAME = name; $('#acc-name').textContent = name; }
+  if (patch.avatar_url) { AVATAR_URL = patch.avatar_url; if (oldPath) sb.storage.from('avatars').remove([oldPath]); }
+  toast('Profil disimpan'); renderAkun();
+}
+
+function parseCSV(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cur); cur = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += ch;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+async function readCSV(file) {
+  const r = parseCSV((await file.text()).replace(/^\uFEFF/, '')), raw = r.shift().map(h => h.trim()), keys = raw.map(norm);
+  const rows = r.map(x => Object.fromEntries(keys.map((k, i) => [k, (x[i] ?? '').trim()])));
+  rows.raw = Object.fromEntries(keys.map((k, i) => [k, raw[i]])); return rows;
+}
+async function importSheet() {
+  const tf = $('#imp-trx').files[0], bf = $('#imp-bud').files[0], year = +$('#imp-year').value || state.year;
+  if (!tf && !bf) return toast('Pilih file CSV dulu');
+  const T = [], skipped = [], B = bf ? await readCSV(bf) : [];
+  if (tf) (await readCSV(tf)).forEach((r, i) => {
+    const d = parseDate(r.tanggal), amt = Math.round(num(r.nominal)), c = up(r.category);
+    const type = /SAVING|TABUNGAN/.test(c) ? 'saving' : /EXPENSES|PENGELUARAN/.test(c) ? 'expense' : /INCOME|PEMASUKAN/.test(c) ? 'income' : null;
+    if (!d || !d.y || !type || amt <= 0) return skipped.push(i + 2);
+    T.push({ tx_date: `${d.y}-${pad(d.m + 1)}-${pad(d.d)}`, type, needs: up(r.needs), amount: amt, description: r.keterangan });
+  });
+  const bcols = B.length ? Object.keys(B[0]).filter(k => k && !RESERVED.includes(k) && B.some(r => num(r[k]) > 0)) : [];
+  const want = new Map();   // nama kategori yang dibutuhkan (kunci huruf besar)
+  T.forEach(t => { if (t.type !== 'income' && !['', 'SAVING', 'LAINNYA', 'INCOME'].includes(t.needs)) want.set(t.needs, t.needs); });
+  bcols.forEach(k => { const n = up(B.raw[k]); if (![...want.keys()].some(w => norm(w) === norm(n))) want.set(n, n); });
+  const have = (await sb.from('categories').select('id,name,archived')).data || [];
+  const fresh = [...want.values()].filter(n => !have.some(h => norm(h.name) === norm(n)));
+  const msg = `Akan mengimpor ${T.length} transaksi` + (skipped.length ? ` (${skipped.length} baris dilewati: kosong/tidak lengkap)` : '') +
+    `, ${B.length} baris budget, dan ${fresh.length} kategori baru.` + (globalData.length ? `\n\nAkun ini SUDAH punya ${globalData.length} transaksi; impor ulang akan menggandakannya.` : '') + '\n\nLanjutkan?';
+  if (!confirm(msg)) return;
+  $('#do-import').disabled = true;
+  try {
+    if (fresh.length) { const r = await sb.from('categories').insert(fresh.map(name => ({ name }))); if (r.error) throw r.error; }
+    const all = (await sb.from('categories').select('id,name,archived')).data, idOf = n => (all.find(c => norm(c.name) === norm(n)) || {}).id || null;
+    const arch = all.filter(c => c.archived && [...want.values()].some(w => norm(w) === norm(c.name))).map(c => c.id);
+    if (arch.length) await sb.from('categories').update({ archived: false }).in('id', arch);
+    for (let i = 0; i < T.length; i += 500) {
+      const r = await sb.from('transactions').insert(T.slice(i, i + 500).map(t => ({ tx_date: t.tx_date, type: t.type, category_id: want.has(t.needs) ? idOf(t.needs) : null, amount: t.amount, description: t.description })));
+      if (r.error) throw r.error;
+    }
+    for (const r of B) {
+      const mi = monthIdx(r.month || r.bulan); if (mi < 0) continue;
+      const y = +(r.year || r.tahun) || year, tot = Math.round(num(r.budget || r.total)), cats = bcols.filter(k => num(r[k]) > 0);
+      if (!tot && !cats.length) continue;
+      let e = await sb.from('budgets').upsert({ user_id: uid, year: y, month: mi + 1, total_amount: tot }, { onConflict: 'user_id,year,month' }); if (e.error) throw e.error;
+      if (cats.length) { e = await sb.from('category_budgets').upsert(cats.map(k => ({ user_id: uid, year: y, month: mi + 1, category_id: idOf(B.raw[k]), amount: Math.round(num(r[k])) })), { onConflict: 'user_id,year,month,category_id' }); if (e.error) throw e.error; }
+    }
+    toast(`Selesai: ${T.length} transaksi diimpor`); loadDashboardData();
+  } finally { $('#do-import').disabled = false; }
+}
+
 /* ---------- Login & sesi ---------- */
 async function startApp(session) {
   uid = session.user.id;
-  const [p, a] = await Promise.all([sb.from('profiles').select('display_name').eq('id', uid).maybeSingle(), sb.from('admins').select('user_id').eq('user_id', uid).maybeSingle()]);
-  ACCOUNT_NAME = (p.data && p.data.display_name) || session.user.email; isAdmin = !!a.data;
+  const [p, a] = await Promise.all([sb.from('profiles').select('display_name,avatar_url').eq('id', uid).maybeSingle(), sb.from('admins').select('user_id').eq('user_id', uid).maybeSingle()]);
+  ACCOUNT_NAME = (p.data && p.data.display_name) || session.user.email; AVATAR_URL = p.data && p.data.avatar_url; isAdmin = !!a.data;
   $('#acc-name').textContent = ACCOUNT_NAME; $('#login').hidden = true;
   buildPeriod(); setView('home'); loadDashboardData();
 }
