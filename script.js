@@ -200,18 +200,35 @@ $('#budget-card').addEventListener('click', e => {
 });
 
 /* ---------- AKUN ---------- */
-function renderAkun() {
-  const T = txs(), E = T.filter(t => t.type === 'EXPENSES'), sv = sum(T.filter(t => t.type === 'SAVING').map(t => t.amt));
-  $('#akun-info').innerHTML = `${AVATAR_URL ? `<img class="avatar" src="${esc(AVATAR_URL)}" alt="">` : `<div class="avatar">${esc((ACCOUNT_NAME || '?')[0])}</div>`}<h2 class="acc">${esc(ACCOUNT_NAME)}</h2>
-    <div class="acc-stats"><div><small>Total Expenses</small><b>${rp(sum(E.map(t => t.amt)))}</b></div><div><small>Total Saving</small><b>${rp(sv)}</b></div><div><small>Jumlah Transaksi</small><b>${T.length}</b></div></div>`;
-  renderAccountTools();
-  const cm = {}; E.forEach(t => cm[t.needs] = (cm[t.needs] || 0) + t.amt);
-  const ce = Object.entries(cm).sort((a, b) => b[1] - a[1]);
+function renderAkun() {   // menu Statistik
+  const all = txs(), sumBy = (arr, ty) => sum(arr.filter(t => t.type === ty).map(t => t.amt));
+  const card = (h, v, cls = '') => `<div class="stat-card ${cls}"><h3>${h}</h3><h2>${v}</h2></div>`;
+  $('#st-all').innerHTML = card('Total Expenses (all time)', rp(sumBy(all, 'EXPENSES')), 'primary-card') + card('Total Saving', rp(sumBy(all, 'SAVING'))) + card('Total Income', rp(sumBy(all, 'INCOME')));
+
+  const Y = all.filter(t => t.y === state.year), E = Y.filter(t => t.type === 'EXPENSES');
+  const byMonth = Array(12).fill(0), byDay = {}, cm = {}, items = {};
+  E.forEach(t => {
+    byMonth[t.m] += t.amt; const k = t.m * 100 + t.d; byDay[k] = (byDay[k] || 0) + t.amt; cm[t.needs] = (cm[t.needs] || 0) + t.amt;
+    const n = String(t.desc).replace(/\s*\([^)]*\)\s*$/, '').trim();
+    if (n) { const e = items[n.toLowerCase()] ||= { n, c: 0, s: 0 }; e.c++; e.s += t.amt; }
+  });
+  const total = sum(byMonth), active = byMonth.filter(v => v > 0).length, ce = Object.entries(cm).sort((a, b) => b[1] - a[1]);
+  const days = state.year < now.getFullYear() ? 365 : state.year === now.getFullYear() ? Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5) : 0;
+  const td = Object.entries(byDay).sort((a, b) => b[1] - a[1])[0], tm = byMonth.indexOf(Math.max(...byMonth));
+  const box = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
+  $('#st-title').textContent = 'Tahun ' + state.year;
+  $('#st-year').innerHTML = box('Total pengeluaran', rp(total)) + box('Jumlah transaksi', Y.length)
+    + box('Rata-rata per bulan', active ? rp(Math.round(total / active)) : '-') + box('Rata-rata per hari', days && total ? rp(Math.round(total / days)) : '-')
+    + box('Bulan terboros', total ? `${SHORT[tm]} · ${rp(byMonth[tm])}` : '-')
+    + box('Hari terboros', td ? `${pad(td[0] % 100)} ${SHORT[Math.floor(td[0] / 100)]} · ${rp(td[1])}` : '-')
+    + box('Kategori terbesar', ce.length ? `${ce[0][0]} · ${rp(ce[0][1])}` : '-');
+
   chart('akunCat', { type: 'bar', data: { labels: ce.map(e => e[0]), datasets: [{ label: 'Pengeluaran', data: ce.map(e => e[1]), backgroundColor: ce.map((_, i) => COLORS[i % COLORS.length]) }] },
     options: { indexAxis: 'y', plugins: { ...TIP, legend: { display: false } } } });
-  const mm = Array(12).fill(0); E.filter(t => t.m >= 0 && (t.y === null || t.y === state.year)).forEach(t => mm[t.m] += t.amt);
-  chart('akunMonth', { type: 'bar', data: { labels: SHORT, datasets: [{ label: 'Pengeluaran', data: mm, backgroundColor: '#FF8A1F' },
+  chart('akunMonth', { type: 'bar', data: { labels: SHORT, datasets: [{ label: 'Pengeluaran', data: byMonth, backgroundColor: '#FF8A1F' },
     { type: 'line', label: 'Budget', data: MONTHS.map((_, i) => budgetFor(state.year, i).total), borderColor: '#F93976', tension: .2 }] }, options: { plugins: TIP } });
+  const top = Object.values(items).sort((a, b) => b.c - a.c || b.s - a.s).slice(0, 5);
+  $('#st-top').innerHTML = top.map((e, i) => `<div class="tx"><div><b>${i + 1}. ${esc(e.n)}</b><small>${e.c}x dibeli</small></div><span>${rp(e.s)}</span></div>`).join('') || '<p class="note">Belum ada data.</p>';
 }
 
 /* ---------- Modal input ---------- */
@@ -360,18 +377,27 @@ async function adminCall(body) {
   if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch (_) {} throw new Error(m); }
   return data;
 }
-function renderAccountTools() {
-  $('#akun-info').insertAdjacentHTML('beforeend', `<div class="acc-tools">
-    <details><summary>Ganti kata sandi</summary><input type="password" id="new-pass" placeholder="Kata sandi baru (min. 8 karakter)" autocomplete="new-password"><button class="btn-sm" id="save-pass">Simpan</button></details>
+/* Sidebar profil (avatar di pojok kanan atas) */
+const avatarHTML = cls => AVATAR_URL ? `<img class="${cls}" src="${esc(AVATAR_URL)}" alt="">` : `<div class="${cls}">${esc((ACCOUNT_NAME || '?')[0].toUpperCase())}</div>`;
+function updateAvatar() { $('#avatar-btn').innerHTML = avatarHTML('avatar sm'); }
+function renderSidebar() {
+  $('#sb-user').innerHTML = `<div class="sb-user">${avatarHTML('avatar')}<div><b>${esc(ACCOUNT_NAME)}</b><small>${esc(ACCOUNT_EMAIL)}${isAdmin ? ' · admin' : ''}</small></div></div>`;
+  $('#sb-body').innerHTML = `
     <details><summary>Ubah profil</summary><input id="pf-name" placeholder="Nama" value="${esc(ACCOUNT_NAME)}"><input type="file" id="pf-file" accept="image/*"><button class="btn-sm" id="save-profile">Simpan</button></details>
+    <details><summary>Ganti kata sandi</summary><input type="password" id="new-pass" placeholder="Kata sandi baru (min. 8 karakter)" autocomplete="new-password"><button class="btn-sm" id="save-pass">Simpan</button></details>
     <details><summary>Impor dari spreadsheet (CSV)</summary><p class="note">Di Google Sheets: buka tab TRANSACTION (lalu BUDGET), pilih File &gt; Download &gt; Comma-separated values (.csv).</p>
       <label>Transaksi</label><input type="file" id="imp-trx" accept=".csv"><label>Budget (opsional)</label><input type="file" id="imp-bud" accept=".csv">
       <label>Tahun budget (jika tidak ada kolom year)</label><input type="number" id="imp-year" value="${state.year}"><button class="btn-sm" id="do-import">Impor</button></details>
-    <button class="btn-danger" id="logout" style="margin-top:0">Keluar</button></div>
-    ${isAdmin ? `<div class="admin-box"><h3 class="sub">Kelola Akun</h3><div id="admin-list" class="note">Memuat...</div>
-      <div class="cat-row"><input id="na-email" placeholder="Email"><input id="na-pass" placeholder="Sandi sementara"><button class="btn-sm" id="na-add">Tambah</button></div></div>` : ''}`);
+    ${isAdmin ? `<details><summary>Kelola akun (admin)</summary><div id="admin-list" class="note">Memuat...</div>
+      <label>Tambah akun baru</label><input id="na-name" placeholder="Nama"><input id="na-email" placeholder="Email"><input id="na-pass" placeholder="Sandi sementara (min. 8 karakter)"><button class="btn-sm" id="na-add">Tambah</button></details>` : ''}`;
   if (isAdmin) loadAdminList();
 }
+function openSidebar() { renderSidebar(); $('#sidebar').classList.add('open'); $('#sb-overlay').classList.add('open'); }
+function closeSidebar() { $('#sidebar').classList.remove('open'); $('#sb-overlay').classList.remove('open'); }
+$('#avatar-btn').addEventListener('click', openSidebar);
+$('#sb-close').addEventListener('click', closeSidebar);
+$('#sb-overlay').addEventListener('click', closeSidebar);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSidebar(); });
 async function loadAdminList() {
   const box = $('#admin-list');
   try {
@@ -396,7 +422,7 @@ document.addEventListener('click', async e => {
     }
     const a = t.id === 'na-add' ? 'add' : t.dataset.a; if (!a) return;
     const id = t.dataset.id, em = t.dataset.email, confirmEmail = () => prompt('Ketik email akun ini untuk konfirmasi:\n' + em);
-    if (a === 'add') await adminCall({ action: 'create', email: $('#na-email').value, password: $('#na-pass').value });
+    if (a === 'add') await adminCall({ action: 'create', name: $('#na-name').value.trim() || null, email: $('#na-email').value, password: $('#na-pass').value });
     else if (a === 'toggle') await adminCall({ action: 'set_active', user_id: id, active: t.dataset.active !== 'true' });
     else if (a === 'pass') { const p = prompt('Kata sandi baru (min. 8 karakter):'); if (!p) return; await adminCall({ action: 'reset_password', user_id: id, password: p }); }
     else if (a === 'data') {
@@ -411,7 +437,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- Profil & impor spreadsheet ---------- */
-let AVATAR_URL = null;
+let AVATAR_URL = null, ACCOUNT_EMAIL = '';
 async function squareJpeg(file, size) {
   const bmp = await createImageBitmap(file), s = Math.min(bmp.width, bmp.height), c = document.createElement('canvas');
   c.width = c.height = size;
@@ -430,7 +456,7 @@ async function saveProfile() {
   const { error } = await sb.from('profiles').update(patch).eq('id', uid); if (error) throw error;
   if (patch.display_name) { ACCOUNT_NAME = name; $('#acc-name').textContent = name; }
   if (patch.avatar_url) { AVATAR_URL = patch.avatar_url; if (oldPath) sb.storage.from('avatars').remove([oldPath]); }
-  toast('Profil disimpan'); renderAkun();
+  toast('Profil disimpan'); updateAvatar(); renderSidebar();
 }
 
 function parseCSV(text) {
@@ -496,7 +522,7 @@ async function startApp(session) {
   uid = session.user.id;
   const [p, a] = await Promise.all([sb.from('profiles').select('display_name,avatar_url').eq('id', uid).maybeSingle(), sb.from('admins').select('user_id').eq('user_id', uid).maybeSingle()]);
   ACCOUNT_NAME = (p.data && p.data.display_name) || session.user.email; AVATAR_URL = p.data && p.data.avatar_url; isAdmin = !!a.data;
-  $('#acc-name').textContent = ACCOUNT_NAME; $('#login').hidden = true;
+  $('#acc-name').textContent = ACCOUNT_NAME; ACCOUNT_EMAIL = session.user.email; updateAvatar(); $('#login').hidden = true;
   buildPeriod(); setView('home'); loadDashboardData();
 }
 $('#login-form').addEventListener('submit', async e => {
