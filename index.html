@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>My Financial Dashboard</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="theme-color" content="#ff8a1f">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Keuangan">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head>
+<body>
+<div class="login" id="login">
+  <img src="icon-192.png" alt="">
+  <h1>Financial Dashboard</h1>
+  <p>Masuk untuk melihat catatanmu</p>
+  <form id="login-form">
+    <input type="email" id="login-email" placeholder="Email" autocomplete="username" required>
+    <input type="password" id="login-pass" placeholder="Kata sandi" autocomplete="current-password" required>
+    <p id="login-err"></p>
+    <button class="btn-submit" id="login-btn" style="margin-top:0">Masuk</button>
+  </form>
+</div>
+<div class="dashboard-container">
+
+  <!-- HOME -->
+  <section class="view" id="view-home">
+    <header class="header">
+      <div class="header-titles"><h1>FINANCIAL OVERVIEW DASHBOARD</h1><p class="subtitle" id="acc-name"></p></div>
+      <div class="header-filters" data-period="ym"></div>
+    </header>
+    <section class="top-stats">
+      <div class="stat-card primary-card"><h3>Total Expenses</h3><h2 id="total-expenses">Rp0</h2></div>
+      <div class="stat-card"><h3>This Month's Budget</h3><h2 id="month-budget">Rp0</h2></div>
+      <div class="stat-card">
+        <div class="budget-header"><h3>Recent Budget</h3><span id="progress-percentage" class="text-primary">0%</span></div>
+        <h2 id="recent-budget">Rp0</h2>
+        <div class="progress-track"><div class="progress-fill" id="budget-progress"></div></div>
+        <p class="daily" id="daily-left"></p>
+      </div>
+    </section>
+    <p class="note" id="budget-note" hidden>Budget bulan ini belum ditemukan. Atur di menu Budget (atau cek Apps Script sudah mengirim budgetData).</p>
+    <section class="charts-section">
+      <div class="chart-card"><h3>Expenses by Category</h3><div class="canvas-container"><canvas id="donutChart"></canvas></div></div>
+      <div class="chart-card"><h3>Total Pengeluaran vs Tanggal</h3><div class="canvas-container"><canvas id="lineChart"></canvas></div></div>
+    </section>
+    <section class="tables-section">
+      <div class="table-card"><h3>Transaction Summary by Category</h3>
+        <table id="category-table"><thead><tr><th>Category</th><th>Expenses</th><th>Budget</th><th>Saldo</th><th>Persentase</th></tr></thead><tbody></tbody></table></div>
+      <div class="table-card"><h3>Expenses by Date</h3>
+        <table id="date-table"><thead><tr><th>Date</th><th>Total</th></tr></thead><tbody></tbody></table></div>
+    </section>
+  </section>
+
+  <!-- TRANSACTION -->
+  <section class="view" id="view-transaction" hidden>
+    <header class="header"><div class="header-titles"><h1>TRANSACTION</h1><p class="subtitle">RIWAYAT TRANSAKSI</p></div><div class="header-filters" data-period="ym"></div></header>
+    <section class="top-stats" id="tx-summary"></section>
+    <div class="table-card" id="tx-list"></div>
+  </section>
+
+  <!-- BUDGET -->
+  <section class="view" id="view-budget" hidden>
+    <header class="header"><div class="header-titles"><h1>BUDGET</h1><p class="subtitle">ATUR BUDGET & KATEGORI</p></div><div class="header-filters" data-period="ym"></div></header>
+    <div class="table-card" id="budget-card"></div>
+  </section>
+
+  <!-- AKUN -->
+  <section class="view" id="view-akun" hidden>
+    <header class="header"><div class="header-titles"><h1>AKUN</h1></div></header>
+    <div class="table-card" id="akun-info"></div>
+    <div class="chart-card"><h3>Pengeluaran per Kategori (Sepanjang Waktu)</h3><div class="canvas-container tall"><canvas id="akunCat"></canvas></div></div>
+    <div class="chart-card"><div class="budget-header"><h3>Pengeluaran Antarbulan</h3><div class="header-filters" data-period="y"></div></div><div class="canvas-container"><canvas id="akunMonth"></canvas></div></div>
+  </section>
+</div>
+
+<!-- MODAL INPUT -->
+<div class="modal-overlay" id="modal" hidden>
+  <div class="modal">
+    <div class="budget-header"><h3 id="modal-title">Input New Transaction</h3><button class="icon-btn" id="close-modal" aria-label="Tutup">✕</button></div>
+    <div class="chips" id="quick-chips"></div>
+    <form id="transaction-form">
+      <div class="form-grid">
+        <div class="input-group"><label>Date</label><input type="date" id="date" required></div>
+        <div class="input-group"><label>Needs</label><select id="needs" required></select></div>
+        <div class="input-group"><label>Amount</label><input type="number" id="amount" inputmode="numeric" placeholder="Cth: 50000" required></div>
+        <div class="input-group"><label>Description</label><input type="text" id="description" list="desc-list" autocomplete="off" placeholder="Cth: Makan Siang" required><datalist id="desc-list"></datalist></div>
+        <div class="input-group"><label>Category</label><select id="category" required><option value="EXPENSES">EXPENSES</option><option value="SAVING">SAVING</option><option value="INCOME">INCOME</option></select></div>
+      </div>
+      <button type="submit" id="btn-submit" class="btn-submit">Save Transaction</button>
+      <button type="button" id="btn-delete" class="btn-danger" hidden>Hapus Transaksi</button>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<!-- NAVBAR -->
+<nav class="bottom-nav">
+  <button class="nav-item active" data-view="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="2" width="9" height="9" rx="2.5"/><rect x="13" y="2" width="9" height="9" rx="2.5"/><rect x="2" y="13" width="9" height="9" rx="2.5"/><rect x="13" y="13" width="9" height="9" rx="2.5"/></svg></button>
+  <button class="nav-item" data-view="transaction" aria-label="Transaction"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"><polygon points="3,5.5 14,5.5 14,2.5 21,7 14,11.5 14,8.5 3,8.5"/><polygon points="21,15.5 10,15.5 10,12.5 3,17 10,21.5 10,18.5 21,18.5"/></svg></button>
+  <button class="nav-item center" id="nav-input" aria-label="Input New Transaction"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="26 6"/><circle cx="12" cy="12" r="8" fill="currentColor"/><text x="12" y="16.4" text-anchor="middle" font-size="12" font-weight="700" font-family="Inter,sans-serif" fill="#fff">$</text></svg></button>
+  <button class="nav-item" data-view="budget" aria-label="Budget"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12V2a10 10 0 1 0 10 10z"/><path d="M14.5 9.5V2.3A7.2 7.2 0 0 1 21.7 9.5z"/></svg></button>
+  <button class="nav-item" data-view="akun" aria-label="Akun"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.5"/><path d="M3.5 21c0-4.7 3.8-7.5 8.5-7.5s8.5 2.8 8.5 7.5z"/></svg></button>
+</nav>
+<script src="script.js"></script>
+</body>
+</html>
