@@ -29,6 +29,7 @@
   </form>
 </div>
 <div class="dashboard-container">
+  <div class="topbar"><button class="avatar-btn" id="avatar-btn" aria-label="Profil"></button></div>
 
   <!-- HOME -->
   <section class="view" id="view-home">
@@ -74,10 +75,12 @@
 
   <!-- AKUN -->
   <section class="view" id="view-akun" hidden>
-    <header class="header"><div class="header-titles"><h1>AKUN</h1></div></header>
-    <div class="table-card" id="akun-info"></div>
-    <div class="chart-card"><h3>Pengeluaran per Kategori (Sepanjang Waktu)</h3><div class="canvas-container tall"><canvas id="akunCat"></canvas></div></div>
-    <div class="chart-card"><div class="budget-header"><h3>Pengeluaran Antarbulan</h3><div class="header-filters" data-period="y"></div></div><div class="canvas-container"><canvas id="akunMonth"></canvas></div></div>
+    <header class="header"><div class="header-titles"><h1>STATISTIK</h1><p class="subtitle">RINGKASAN PENGELUARANMU</p></div><div class="header-filters" data-period="y"></div></header>
+    <section class="top-stats" id="st-all"></section>
+    <div class="table-card"><h3 id="st-title"></h3><div class="acc-stats" id="st-year"></div></div>
+    <div class="chart-card"><h3>Pengeluaran per Kategori</h3><div class="canvas-container tall"><canvas id="akunCat"></canvas></div></div>
+    <div class="chart-card"><h3>Pengeluaran Antarbulan vs Budget</h3><div class="canvas-container"><canvas id="akunMonth"></canvas></div></div>
+    <div class="table-card"><h3>Item Paling Sering Dibeli</h3><div id="st-top"></div></div>
   </section>
 </div>
 
@@ -100,6 +103,12 @@
   </div>
 </div>
 
+<div class="sb-overlay" id="sb-overlay"></div>
+<aside class="sidebar" id="sidebar" aria-label="Profil">
+  <div class="sb-head"><div id="sb-user"></div><button class="icon-btn" id="sb-close" aria-label="Tutup">✕</button></div>
+  <div class="sb-body" id="sb-body"></div>
+  <div class="sb-foot"><button class="btn-danger" id="logout" style="margin:0">Keluar</button></div>
+</aside>
 <div class="toast" id="toast" hidden></div>
 
 <!-- NAVBAR -->
@@ -108,7 +117,7 @@
   <button class="nav-item" data-view="transaction" aria-label="Transaction"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"><polygon points="3,5.5 14,5.5 14,2.5 21,7 14,11.5 14,8.5 3,8.5"/><polygon points="21,15.5 10,15.5 10,12.5 3,17 10,21.5 10,18.5 21,18.5"/></svg></button>
   <button class="nav-item center" id="nav-input" aria-label="Input New Transaction"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="26 6"/><circle cx="12" cy="12" r="8" fill="currentColor"/><text x="12" y="16.4" text-anchor="middle" font-size="12" font-weight="700" font-family="Inter,sans-serif" fill="#fff">$</text></svg></button>
   <button class="nav-item" data-view="budget" aria-label="Budget"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12V2a10 10 0 1 0 10 10z"/><path d="M14.5 9.5V2.3A7.2 7.2 0 0 1 21.7 9.5z"/></svg></button>
-  <button class="nav-item" data-view="akun" aria-label="Akun"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.5"/><path d="M3.5 21c0-4.7 3.8-7.5 8.5-7.5s8.5 2.8 8.5 7.5z"/></svg></button>
+  <button class="nav-item" data-view="akun" aria-label="Statistik"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="12" width="4.5" height="9" rx="1.2"/><rect x="9.75" y="3" width="4.5" height="18" rx="1.2"/><rect x="16.5" y="8" width="4.5" height="13" rx="1.2"/></svg></button>
 </nav>
 <script src="script.js"></script>
 </body>
