@@ -157,7 +157,7 @@ function renderTx() {
   T.forEach(t => {
     if (t.d !== last) { last = t.d; html += `<div class="tx-day">${new Date(t.y || state.year, t.m, t.d).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>`; }
     const s = t.type !== 'EXPENSES';
-    html += `<div class="tx" data-i="${t.i}"><div><b>${esc(t.desc)}</b><small>${esc(t.needs)} · ${t.type || '-'}</small></div><span class="${s ? 'pos' : 'neg'}">${s ? '+' : '-'}${rp(t.amt)}</span></div>`;
+    html += `<div class="tx" data-i="${t.i}"><div><b>${esc(t.desc || (t.type === 'INCOME' ? 'Pemasukan' : '-'))}</b><small>${esc(t.needs)} · ${t.type || '-'}</small></div><span class="${s ? 'pos' : 'neg'}">${s ? '+' : '-'}${rp(t.amt)}</span></div>`;
   });
   $('#tx-list').innerHTML = html || '<p class="note">Belum ada transaksi di bulan ini.</p>';
 }
@@ -227,6 +227,19 @@ function renderAkun() {   // menu Statistik
     options: { indexAxis: 'y', plugins: { ...TIP, legend: { display: false } } } });
   chart('akunMonth', { type: 'bar', data: { labels: SHORT, datasets: [{ label: 'Pengeluaran', data: byMonth, backgroundColor: '#FF8A1F' },
     { type: 'line', label: 'Budget', data: MONTHS.map((_, i) => budgetFor(state.year, i).total), borderColor: '#F93976', tension: .2 }] }, options: { plugins: TIP } });
+  // Perbandingan bulan berjalan vs bulan sebelumnya per kategori
+  const cy = now.getFullYear(), cmn = now.getMonth(), py = cmn ? cy : cy - 1, pm = cmn ? cmn - 1 : 11;
+  const agg = (y, m) => { const o = {}; all.filter(t => t.type === 'EXPENSES' && t.m === m && t.y === y).forEach(t => o[t.needs] = (o[t.needs] || 0) + t.amt); return o; };
+  const cur = agg(cy, cmn), prv = agg(py, pm);
+  const names = [...new Set([...Object.keys(cur), ...Object.keys(prv)])].sort((a, b) => (cur[b] || 0) - (cur[a] || 0) || (prv[b] || 0) - (prv[a] || 0));
+  $('#cmp-title').textContent = `${SHORT[cmn]} ${cy} vs ${SHORT[pm]} ${py}`;
+  chart('cmpChart', { type: 'bar', data: { labels: names, datasets: [
+    { label: `${SHORT[pm]} ${py}`, data: names.map(n => prv[n] || 0), backgroundColor: '#dfe6e9' },
+    { label: `${SHORT[cmn]} ${cy}`, data: names.map(n => cur[n] || 0), backgroundColor: '#FF8A1F' }] }, options: { indexAxis: 'y', plugins: TIP } });
+  $('#cmp-list').innerHTML = names.map(n => {
+    const c = cur[n] || 0, p = prv[n] || 0, d = c - p, pc = p ? (d > 0 ? '+' : '') + Math.round(d / p * 100) + '%' : 'baru';
+    return `<div class="tx"><div><b>${esc(n)}</b><small>${rp(p)} → ${rp(c)}</small></div><span class="${d > 0 ? 'neg' : 'pos'}">${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${rp(Math.abs(d))} (${pc})</span></div>`;
+  }).join('') || '<p class="note">Belum ada data.</p>';
   const top = Object.values(items).sort((a, b) => b.c - a.c || b.s - a.s).slice(0, 5);
   $('#st-top').innerHTML = top.map((e, i) => `<div class="tx"><div><b>${i + 1}. ${esc(e.n)}</b><small>${e.c}x dibeli</small></div><span>${rp(e.s)}</span></div>`).join('') || '<p class="note">Belum ada data.</p>';
 }
@@ -244,7 +257,7 @@ function openModal(ev) {
     if (et.m >= 0) $('#date').value = `${et.y || state.year}-${pad(et.m + 1)}-${pad(et.d)}`;
     $('#needs').value = et.needs; $('#amount').value = et.amt; $('#description').value = et.desc; $('#category').value = et.type || 'EXPENSES';
   } else renderQuick();
-  $('#modal').hidden = false; $('#nav-input').classList.add('active');
+  syncType(); $('#modal').hidden = false; $('#nav-input').classList.add('active');
 }
 function closeModal() { editing = null; $('#modal').hidden = true; $('#nav-input').classList.remove('active'); }
 $('#nav-input').addEventListener('click', () => openModal());
@@ -275,6 +288,13 @@ $('#description').addEventListener('change', ev => {
   if (!e || editing !== null) return;
   ensureNeeds(e.needs); if (!$('#amount').value) $('#amount').value = e.amt; if (!$('#needs').value) $('#needs').value = e.needs;
 });
+
+/* Income: kategori (needs) dan deskripsi tidak diperlukan */
+function syncType() {
+  const inc = $('#category').value === 'INCOME';
+  ['needs', 'description'].forEach(id => { const el = $('#' + id); el.disabled = inc; el.required = !inc; el.closest('.input-group').hidden = inc; if (inc) el.value = ''; });
+}
+$('#category').addEventListener('change', syncType);
 
 /* Edit & hapus transaksi */
 const matchOf = r => ({ needs: pick(r, ['needs']), nominal: pick(r, ['nominal', 'amount']), keterangan: pick(r, ['keterangan', 'description', 'deskripsi']) });
@@ -458,11 +478,7 @@ async function saveProfile() {
   }
   if (!Object.keys(patch).length) return toast('Tidak ada perubahan');
   const { error } = await sb.from('profiles').update(patch).eq('id', uid); if (error) throw error;
-  if (patch.display_name) {
-  ACCOUNT_NAME = name;
-  $('#acc-name').textContent = name;
-  updateGreeting();
-}
+  if (patch.display_name) { ACCOUNT_NAME = name; $('#acc-name').textContent = name; updateGreeting(); }
   if (patch.avatar_url) { AVATAR_URL = patch.avatar_url; if (oldPath) sb.storage.from('avatars').remove([oldPath]); }
   toast('Profil disimpan'); updateAvatar(); renderSidebar();
 }
@@ -530,9 +546,7 @@ async function startApp(session) {
   uid = session.user.id;
   const [p, a] = await Promise.all([sb.from('profiles').select('display_name,avatar_url').eq('id', uid).maybeSingle(), sb.from('admins').select('user_id').eq('user_id', uid).maybeSingle()]);
   ACCOUNT_NAME = (p.data && p.data.display_name) || session.user.email; AVATAR_URL = p.data && p.data.avatar_url; isAdmin = !!a.data;
-  $('#acc-name').textContent = ACCOUNT_NAME;
-updateGreeting();
-ACCOUNT_EMAIL = session.user.email;; updateAvatar(); $('#login').hidden = true;
+  $('#acc-name').textContent = ACCOUNT_NAME; updateGreeting(); ACCOUNT_EMAIL = session.user.email; updateAvatar(); $('#login').hidden = true;
   buildPeriod(); setView('home'); loadDashboardData();
 }
 $('#login-form').addEventListener('submit', async e => {
