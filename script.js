@@ -1,6 +1,6 @@
 const SB_URL = 'https://qxfqfxrwfzqaqnpbcznh.supabase.co';
 const SB_KEY = 'sb_publishable_Kgw3SnmdFOaHQkZVAiIG2g_SEW-qQwm';   // kunci publishable: aman di web (data dilindungi RLS)
-const ADMIN_FN = 'admin';   // GANTI dengan nama Edge Function admin-mu jika Supabase memberi nama lain
+const ADMIN_FN = 'smooth-endpoint';   // GANTI dengan nama Edge Function admin-mu jika Supabase memberi nama lain
 const sb = supabase.createClient(SB_URL, SB_KEY);
 let ACCOUNT_NAME = '';
 const MONTHS = ['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'];
