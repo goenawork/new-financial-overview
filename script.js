@@ -381,7 +381,7 @@ async function adminCall(body) {
 const avatarHTML = cls => AVATAR_URL ? `<img class="${cls}" src="${esc(AVATAR_URL)}" alt="">` : `<div class="${cls}">${esc((ACCOUNT_NAME || '?')[0].toUpperCase())}</div>`;
 function updateGreeting() {
   const firstName = ACCOUNT_NAME.trim().split(/\s+/)[0] || 'Teman';
-  $('#greeting-name').textContent = firstName;
+  $('#greeting-name').textContent = firstName.toUpperCase();
 }
 function updateAvatar() { $('#avatar-btn').innerHTML = avatarHTML('avatar sm'); }
 function renderSidebar() {
