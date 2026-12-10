@@ -379,6 +379,10 @@ async function adminCall(body) {
 }
 /* Sidebar profil (avatar di pojok kanan atas) */
 const avatarHTML = cls => AVATAR_URL ? `<img class="${cls}" src="${esc(AVATAR_URL)}" alt="">` : `<div class="${cls}">${esc((ACCOUNT_NAME || '?')[0].toUpperCase())}</div>`;
+function updateGreeting() {
+  const firstName = ACCOUNT_NAME.trim().split(/\s+/)[0] || 'Teman';
+  $('#greeting-name').textContent = firstName;
+}
 function updateAvatar() { $('#avatar-btn').innerHTML = avatarHTML('avatar sm'); }
 function renderSidebar() {
   $('#sb-user').innerHTML = `<div class="sb-user">${avatarHTML('avatar')}<div><b>${esc(ACCOUNT_NAME)}</b><small>${esc(ACCOUNT_EMAIL)}${isAdmin ? ' · admin' : ''}</small></div></div>`;
@@ -454,7 +458,11 @@ async function saveProfile() {
   }
   if (!Object.keys(patch).length) return toast('Tidak ada perubahan');
   const { error } = await sb.from('profiles').update(patch).eq('id', uid); if (error) throw error;
-  if (patch.display_name) { ACCOUNT_NAME = name; $('#acc-name').textContent = name; }
+  if (patch.display_name) {
+  ACCOUNT_NAME = name;
+  $('#acc-name').textContent = name;
+  updateGreeting();
+}
   if (patch.avatar_url) { AVATAR_URL = patch.avatar_url; if (oldPath) sb.storage.from('avatars').remove([oldPath]); }
   toast('Profil disimpan'); updateAvatar(); renderSidebar();
 }
@@ -522,7 +530,9 @@ async function startApp(session) {
   uid = session.user.id;
   const [p, a] = await Promise.all([sb.from('profiles').select('display_name,avatar_url').eq('id', uid).maybeSingle(), sb.from('admins').select('user_id').eq('user_id', uid).maybeSingle()]);
   ACCOUNT_NAME = (p.data && p.data.display_name) || session.user.email; AVATAR_URL = p.data && p.data.avatar_url; isAdmin = !!a.data;
-  $('#acc-name').textContent = ACCOUNT_NAME; ACCOUNT_EMAIL = session.user.email; updateAvatar(); $('#login').hidden = true;
+  $('#acc-name').textContent = ACCOUNT_NAME;
+updateGreeting();
+ACCOUNT_EMAIL = session.user.email;updateAvatar(); $('#login').hidden = true;
   buildPeriod(); setView('home'); loadDashboardData();
 }
 $('#login-form').addEventListener('submit', async e => {
