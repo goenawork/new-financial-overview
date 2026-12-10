@@ -142,3 +142,7 @@ img.avatar{object-fit:cover;display:block}
 .sidebar .tx{flex-wrap:wrap}.sidebar .adm{max-width:100%;justify-content:flex-start}
 #st-top .tx{cursor:default}
 .toast{z-index:90}
+
+/* Navbar mengambang */
+.bottom-nav{left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:440px;border-radius:36px;padding:8px 6px;box-shadow:0 8px 30px rgba(0,0,0,.14);border:1px solid rgba(0,0,0,.04)}
+.toast{bottom:calc(100px + env(safe-area-inset-bottom))}
