@@ -88,6 +88,7 @@
     <div class="chart-card"><h3>Pengeluaran Antarbulan vs Budget</h3><div class="canvas-container"><canvas id="akunMonth"></canvas></div></div>
     <div class="table-card"><h3 id="cmp-title">Perbandingan Bulan Ini vs Bulan Lalu</h3><div class="canvas-container tall"><canvas id="cmpChart"></canvas></div><div id="cmp-list" style="margin-top:12px"></div></div>
     <div class="table-card"><h3>Item Paling Sering Dibeli</h3><div id="st-top"></div></div>
+    <div class="table-card" id="export-card"></div>
   </section>
 </div>
 
@@ -126,6 +127,10 @@
   <button class="nav-item" data-view="budget" aria-label="Budget"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12V2a10 10 0 1 0 10 10z"/><path d="M14.5 9.5V2.3A7.2 7.2 0 0 1 21.7 9.5z"/></svg></button>
   <button class="nav-item" data-view="akun" aria-label="Statistik"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="12" width="4.5" height="9" rx="1.2"/><rect x="9.75" y="3" width="4.5" height="18" rx="1.2"/><rect x="16.5" y="8" width="4.5" height="13" rx="1.2"/></svg></button>
 </nav>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="script.js"></script>
+<script src="export.js"></script>
 </body>
 </html>
