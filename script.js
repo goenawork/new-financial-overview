@@ -289,11 +289,13 @@ $('#description').addEventListener('change', ev => {
   ensureNeeds(e.needs); if (!$('#amount').value) $('#amount').value = e.amt; if (!$('#needs').value) $('#needs').value = e.needs;
 });
 
-/* Income: kategori (needs) dan deskripsi tidak diperlukan */
+/* Income:  */
 function syncType() {
-  const inc = $('#category').value === 'INCOME';
-  const nd = $('#needs'); nd.disabled = inc; nd.required = !inc; nd.closest('.input-group').hidden = inc; if (inc) nd.value = '';   // income: tanpa kategori
-  $('#description').required = !inc;   // deskripsi tetap tampil; untuk income boleh dikosongkan
+  const inc = $('#category').value === 'INCOME', nd = $('#needs'), box = nd.closest('.input-group') || nd.parentElement;
+  box.hidden = inc; box.style.display = inc ? 'none' : '';   // income: hanya Needs yang disembunyikan
+  nd.disabled = inc; nd.required = !inc; if (inc) nd.value = '';
+  const dg = $('#description').closest('.input-group'); if (dg) { dg.hidden = false; dg.style.display = ''; }   // Description selalu tampil
+  $('#description').required = !inc;   // untuk income boleh dikosongkan
 }
 
 /* Edit & hapus transaksi */
