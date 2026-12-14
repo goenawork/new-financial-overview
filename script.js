@@ -289,7 +289,7 @@ $('#description').addEventListener('change', ev => {
   ensureNeeds(e.needs); if (!$('#amount').value) $('#amount').value = e.amt; if (!$('#needs').value) $('#needs').value = e.needs;
 });
 
-/* Income:  */
+/* Income: kategori (needs) dan deskripsi tidak diperlukan */
 function syncType() {
   const inc = $('#category').value === 'INCOME', nd = $('#needs'), box = nd.closest('.input-group') || nd.parentElement;
   box.hidden = inc; box.style.display = inc ? 'none' : '';   // income: hanya Needs yang disembunyikan
@@ -297,6 +297,7 @@ function syncType() {
   const dg = $('#description').closest('.input-group'); if (dg) { dg.hidden = false; dg.style.display = ''; }   // Description selalu tampil
   $('#description').required = !inc;   // untuk income boleh dikosongkan
 }
+['change', 'input'].forEach(ev => $('#category').addEventListener(ev, syncType));   // WAJIB: menghubungkan pilihan Category ke syncType
 
 /* Edit & hapus transaksi */
 const matchOf = r => ({ needs: pick(r, ['needs']), nominal: pick(r, ['nominal', 'amount']), keterangan: pick(r, ['keterangan', 'description', 'deskripsi']) });
