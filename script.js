@@ -292,9 +292,9 @@ $('#description').addEventListener('change', ev => {
 /* Income: kategori (needs) dan deskripsi tidak diperlukan */
 function syncType() {
   const inc = $('#category').value === 'INCOME';
-  ['needs', 'description'].forEach(id => { const el = $('#' + id); el.disabled = inc; el.required = !inc; el.closest('.input-group').hidden = inc; if (inc) el.value = ''; });
+  const nd = $('#needs'); nd.disabled = inc; nd.required = !inc; nd.closest('.input-group').hidden = inc; if (inc) nd.value = '';   // income: tanpa kategori
+  $('#description').required = !inc;   // deskripsi tetap tampil; untuk income boleh dikosongkan
 }
-$('#category').addEventListener('change', syncType);
 
 /* Edit & hapus transaksi */
 const matchOf = r => ({ needs: pick(r, ['needs']), nominal: pick(r, ['nominal', 'amount']), keterangan: pick(r, ['keterangan', 'description', 'deskripsi']) });
